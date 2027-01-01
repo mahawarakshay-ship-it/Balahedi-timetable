@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>लाइव समय-सारणी ट्रैकर | रा. उ. मा. वि., बालाहेड़ी</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #dc2626;
+      --primary-light: #fef2f2;
+      --green: #059669;
+      --green-light: #ecfdf5;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --indigo: #4f46e5;
+      --indigo-light: #eef2ff;
+      --border: #e5e7eb;
+      --header-grad: linear-gradient(135deg, #450a0a 0%, #7f1d1d 45%, #1e293b 100%);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--header-grad);
+      color: #fff;
+      padding: 16px 14px 18px;
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+      position: relative;
+    }
+    .school-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-right: 44px;
+    }
+    .school-icon {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.14);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .school-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .school-sub { font-size: 12px; color: #fecaca; margin-top: 2px; }
+
+    /* Top-right Refresh Button */
+    .refresh-btn {
+      position: absolute;
+      top: 14px; right: 14px;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .refresh-btn.spinning { animation: spin 0.7s linear; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .controls-top {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .clock-box {
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .clock-date { font-size: 11px; color: #fca5a5; }
+    .clock-time { font-size: 14px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .period-select {
+      width: 100%;
+      background: #fff;
+      color: #111827;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .action-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-admin { background: #111827; color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-admin.unlocked { background: #059669; border-color: #34d399; }
+    .btn-leave { background: #f97316; color: #fff; }
+    .btn-arr { background: #6366f1; color: #fff; }
+    .btn-staff { background: #0ea5e9; color: #fff; }
+    .btn-holiday { background: #10b981; color: #fff; }
+    .btn-time { background: #facc15; color: #111827; }
+    .btn-season { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-reset { background: rgba(255,255,255,0.22); color: #fff; display: none; }
+
+    /* Admin-only visibility */
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+    body.is-admin button.quick-btn.admin-only { display: inline-block !important; }
+
+    .sync-bar {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #fde68a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sync-pill {
+      background: rgba(0,0,0,0.28);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
+
+    /* Holiday Banner */
+    .holiday-banner {
+      display: none;
+      background: var(--amber-light);
+      border: 1px solid #f59e0b;
+      border-left: 6px solid #d97706;
+      color: #78350f;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .holiday-banner.show { display: block; }
+
+    /* Status Card */
+    .status-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 14px;
+    }
+    .status-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .live-badge-icon {
+      width: 50px; height: 50px;
+      border-radius: 14px;
+      background: #475569;
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .live-badge-icon.active {
+      background: var(--primary);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(220,38,38,0); }
+      100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+    }
+    .status-meta { font-size: 12px; font-weight: 700; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .tag-mode { background: #e5e7eb; color: #1f2937; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .tag-mode.live { background: var(--primary-light); color: var(--primary); }
+    .tag-season { background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .tag-season.summer { background: #fef3c7; color: #92400e; }
+    .status-title { font-size: 17px; font-weight: 800; margin-top: 3px; }
+
+    .counts-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .count-box {
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .count-box.busy { background: var(--primary-light); border: 1px solid #fecaca; color: var(--primary); }
+    .count-box.free { background: var(--green-light); border: 1px solid #a7f3d0; color: var(--green); }
+    .count-box.leave { background: var(--amber-light); border: 1px solid #fde68a; color: var(--amber); }
+    .count-box.arr { background: var(--indigo-light); border: 1px solid #c7d2fe; color: var(--indigo); }
+    .count-label { font-size: 11px; font-weight: 700; }
+    .count-num { font-size: 19px; font-weight: 800; line-height: 1.25; }
+
+    .view-tabs {
+      display: flex;
+      background: #f3f4f6;
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .view-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #4b5563;
+      cursor: pointer;
+    }
+    .view-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(220,38,38,0.28);
+    }
+
+    /* Search & Filters */
+    .search-box {
+      width: 100%;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--primary); }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .pill {
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #374151;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill.active { background: #111827; color: #fff; border-color: #111827; }
+    .pill.busy.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .pill.free.active { background: var(--green); border-color: var(--green); color: #fff; }
+    .pill.leave.active { background: var(--amber); border-color: var(--amber); color: #fff; }
+    .pill.arr.active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+
+    /* Cards */
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 10px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 10px;
+    }
+    .t-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--green);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .t-card.busy { border-left-color: var(--primary); background: #fffafa; border-color: #fecaca; }
+    .t-card.leave { border-left-color: var(--amber); background: #fffdf5; border-color: #fde68a; }
+    .t-card.arr { border-left-color: var(--indigo); background: var(--indigo-light); border-color: #c7d2fe; }
+    .t-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .t-name { font-size: 15px; font-weight: 800; color: #111827; }
+    .t-sno { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .t-badge {
+      font-size: 11px; font-weight: 800;
+      padding: 3px 8px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .t-badge.busy { background: var(--primary); color: #fff; }
+    .t-badge.free { background: var(--green-light); color: var(--green); }
+    .t-badge.leave { background: var(--amber); color: #fff; }
+    .t-badge.arr { background: var(--indigo); color: #fff; }
+    .t-subject { margin-top: 8px; font-size: 14px; font-weight: 700; color: #1f2937; }
+    .t-card.busy .t-subject { color: #b91c1c; }
+    .t-card.arr .t-subject { color: #3730a3; }
+    .t-note { margin-top: 6px; font-size: 12px; color: #4b5563; line-height: 1.35; }
+    .quick-btn {
+      margin-top: 8px;
+      border: 1px solid #c7d2fe;
+      background: #eef2ff;
+      color: #4338ca;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Empty state */
+    .empty-box {
+      background: #fff;
+      border: 1px dashed #d1d5db;
+      border-radius: 14px;
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-box h3 { color: #111827; margin-bottom: 6px; font-size: 16px; }
+
+    /* Full Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 840px; }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    th { background: #1f2937; color: #fff; font-weight: 700; position: sticky; top: 0; }
+    th.active-col { background: var(--primary); color: #fff; }
+    td.active-col { background: #fef2f2; color: #991b1b; font-weight: 700; }
+    td.t-col { text-align: left; font-weight: 700; background: #f9fafb; min-width: 155px; position: sticky; left: 0; }
+    tr.leave-row td.t-col { background: var(--amber-light); color: #92400e; }
+    .cell-sub { display: block; margin-top: 3px; font-size: 10px; color: #4338ca; font-weight: 700; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.58);
+      display: none;
+      align-items: center; justify-content: center;
+      padding: 14px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%; max-width: 480px;
+      max-height: 86vh;
+      border-radius: 16px;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: 800; font-size: 15.5px;
+    }
+    .modal-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+    .modal-foot { padding: 12px 16px; border-top: 1px solid var(--border); text-align: right; display: flex; justify-content: flex-end; gap: 8px; }
+    .close-btn {
+      background: #111827; color: #fff; border: none;
+      padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .btn-danger { background: #dc2626; }
+    .btn-primary { background: #4f46e5; }
+    .btn-success { background: #059669; }
+
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .sub-tab {
+      flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+      background: #f9fafb; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .sub-tab.active { background: #111827; color: #fff; border-color: #111827; }
+
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; color: #374151; }
+    .form-control {
+      width: 100%; padding: 9px 10px; font-size: 13.5px;
+      border: 1px solid #d1d5db; border-radius: 10px; outline: none;
+    }
+    .form-control:focus { border-color: var(--indigo); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .days-pill {
+      display: inline-block; margin-top: 6px; padding: 4px 10px;
+      border-radius: 999px; background: var(--indigo-light); color: var(--indigo);
+      font-size: 12px; font-weight: 800;
+    }
+
+    .list-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 8px; border: 1px solid #f3f4f6; border-radius: 10px;
+      margin-bottom: 7px; background: #f9fafb; font-size: 13px;
+    }
+    .leave-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 6px; border-bottom: 1px solid #f3f4f6; font-size: 14px; font-weight: 600;
+    }
+    .leave-item input { width: 18px; height: 18px; accent-color: var(--amber); }
+    .season-opt {
+      width: 100%; text-align: left; padding: 12px; margin-bottom: 8px;
+      border: 1px solid var(--border); border-radius: 12px; background: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .season-opt.selected { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff;
+      padding: 10px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+      z-index: 2000;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <button class="refresh-btn" id="btnRefresh" title="रिफ़्रेश करें (डबल-क्लिक: पेज रीलोड)">🔄</button>
+    <div class="school-row">
+      <div class="school-icon">📅</div>
+      <div>
+        <div class="school-title">पं. मंगोमल नानकराम रा. उ. मा. वि., बालाहेड़ी</div>
+        <div class="school-sub" id="seasonSubtitle">ब्लॉक महवा (दौसा) राज. • शिक्षक समय-सारणी</div>
+      </div>
+    </div>
+
+    <div class="controls-top">
+      <div class="clock-box">
+        <div class="clock-date" id="clockDate">--/--/----</div>
+        <div class="clock-time" id="clockTime">--:--:--</div>
+      </div>
+      <select class="period-select" id="periodSelect"></select>
+    </div>
+
+    <div class="action-btns">
+      <button class="btn btn-admin" id="btnAdminAuth">🔒 Admin Login</button>
+      <button class="btn btn-leave admin-only" id="btnOpenLeave">👤✕ छुट्टी (<span id="leaveBadgeCount">0</span>)</button>
+      <button class="btn btn-arr admin-only" id="btnOpenArr">🔁 समायोजन (<span id="arrBadgeCount">0</span>)</button>
+      <button class="btn btn-staff admin-only" id="btnOpenStaff">👥 स्टाफ प्रबंधन</button>
+      <button class="btn btn-holiday" id="btnOpenHolidays">📅 अवकाश सूची</button>
+      <button class="btn btn-time" id="btnCustomTime">🕒 समय बदलें</button>
+      <button class="btn btn-season" id="btnSeasonMode">🔄 Auto Season</button>
+      <button class="btn btn-reset" id="btnResetTime">↺ लाइव समय</button>
+    </div>
+
+    <div class="sync-bar">
+      <span class="sync-pill" id="rolePill">👁️ View-Only (Staff Mode)</span>
+      <span class="sync-pill" id="syncStatus">☁️ ऑनलाइन सिंक चालू हो रहा है...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="holiday-banner" id="holidayBanner"></div>
+
+    <section class="status-card">
+      <div class="status-head">
+        <div class="live-badge-icon" id="liveIcon">📡</div>
+        <div>
+          <div class="status-meta">
+            <span class="tag-mode" id="modeTag">AUTO LIVE</span>
+            <span class="tag-season" id="seasonTag">शीतकालीन (Winter)</span>
+            <span id="timeRangeText">09:55 AM - 04:00 PM</span>
+          </div>
+          <div class="status-title" id="statusTitle">लोड हो रहा है...</div>
+        </div>
+      </div>
+
+      <div class="counts-row">
+        <div class="count-box busy">
+          <div class="count-label">क्लास में</div>
+          <div class="count-num" id="busyCount">0</div>
+        </div>
+        <div class="count-box free">
+          <div class="count-label">खाली</div>
+          <div class="count-num" id="freeCount">0</div>
+        </div>
+        <div class="count-box leave">
+          <div class="count-label">छुट्टी पर</div>
+          <div class="count-num" id="leaveCount">0</div>
+        </div>
+        <div class="count-box arr">
+          <div class="count-label">समायोजन</div>
+          <div class="count-num" id="arrCount">0</div>
+        </div>
+      </div>
+
+      <div class="view-tabs">
+        <button class="view-tab active" data-view="live">लाइव डैशबोर्ड (Live View)</button>
+        <button class="view-tab" data-view="table">पूरा टाइम टेबल (Full Table)</button>
+      </div>
+    </section>
+
+    <input type="text" class="search-box" id="searchInput" placeholder="शिक्षक, कक्षा या विषय खोजें (जैसे: 12 C, MATH, ENG, BRIJ LAL)..." />
+
+    <div class="filter-pills" id="filterPills">
+      <button class="pill active" data-filter="all" id="pillAll">सभी (28)</button>
+      <button class="pill busy" data-filter="busy">🔴 अभी क्लास में</button>
+      <button class="pill free" data-filter="free">खाली पीरियड</button>
+      <button class="pill leave" data-filter="leave">छुट्टी पर</button>
+      <button class="pill arr" data-filter="arr">🔁 समायोजन</button>
+    </div>
+
+    <div id="liveViewSection">
+      <div class="section-title">
+        <span id="liveSectionHeading">अभी की स्थिति</span>
+        <span id="resultCount" style="color:var(--primary); font-size:13px;">0</span>
+      </div>
+      <div id="cardsContainer"></div>
+    </div>
+
+    <div id="tableViewSection" style="display:none;">
+      <div class="table-wrap">
+        <table id="fullTable"></table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Admin PIN Modal -->
+  <div class="modal-backdrop" id="pinModal">
+    <div class="modal" style="max-width:360px;">
+      <div class="modal-head">
+        <span>🔐 Admin Login</span>
+        <button class="close-btn" id="btnClosePinTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:#4b5563; margin-bottom:10px;">एडिटिंग (छुट्टी, समायोजन, स्टाफ प्रबंधन) के लिए Admin 1 या Admin 2 का PIN दर्ज करें:</p>
+        <div class="form-group">
+          <input type="password" inputmode="numeric" class="form-control" id="adminPinInput" placeholder="Admin PIN डालें" style="font-size:16px; text-align:center; letter-spacing:4px;" />
+        </div>
+        <button class="close-btn btn-success" id="btnSubmitPin" style="width:100%;">Unlock Admin Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leave Modal -->
+  <div class="modal-backdrop" id="leaveModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>आज छुट्टी पर शिक्षक (Leave)</span>
+        <button class="close-btn" id="btnCloseLeaveTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body" id="leaveList"></div>
+      <div class="modal-foot">
+        <button class="close-btn btn-danger" id="btnClearLeaves">सब हटाएं</button>
+        <button class="close-btn" id="btnCloseLeave">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrangement Modal -->
+  <div class="modal-backdrop" id="arrModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>🔁 समायोजन (Arrangement / Substitution)</span>
+        <button class="close-btn" id="btnCloseArrTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-arrtab="add">नया समायोजन लगाएं</button>
+          <button class="sub-tab" data-arrtab="today">आज के सक्रिय</button>
+          <button class="sub-tab" data-arrtab="all">सभी सेव किए गए</button>
+        </div>
+
+        <div id="arrTabAdd">
+          <div class="form-group">
+            <label>पीरियड चुनें</label>
+            <select class="form-control" id="arrPeriod">
+              <option value="0">Period I</option>
+              <option value="1">Period II</option>
+              <option value="2">Period III</option>
+              <option value="3">Period IV</option>
+              <option value="4">Period V</option>
+              <option value="5">Period VI</option>
+              <option value="6">Period VII</option>
+              <option value="7">Period VIII</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>अनुपस्थित / छुट्टी वाले शिक्षक</label>
+            <select class="form-control" id="arrAbsent"></select>
+          </div>
+          <div class="form-group">
+            <label>समायोजित शिक्षक (जो खाली हैं)</label>
+            <select class="form-control" id="arrSub"></select>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>कब से (From Date)</label>
+              <input type="date" class="form-control" id="arrFrom" />
+            </div>
+            <div class="form-group">
+              <label>कब तक (To Date)</label>
+              <input type="date" class="form-control" id="arrTo" />
+            </div>
+          </div>
+          <div id="arrDaysPreview" class="days-pill">कुल दिन: 1 दिन</div>
+          <button class="close-btn btn-primary" id="btnSaveArr" style="width:100%; margin-top:12px;">समायोजन सेव करें</button>
+        </div>
+
+        <div id="arrTabToday" style="display:none;"></div>
+        <div id="arrTabAll" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Management Modal -->
+  <div class="modal-backdrop" id="staffModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>👥 स्टाफ प्रबंधन (Add / Edit / Transfer)</span>
+        <button class="close-btn" id="btnCloseStaffTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-stafftab="manage">सूची / हटाएं / बदलें</button>
+          <button class="sub-tab" data-stafftab="add">नया शिक्षक जोड़ें</button>
+        </div>
+
+        <div id="staffTabManage"></div>
+
+        <div id="staffTabAdd" style="display:none;">
+          <input type="hidden" id="editStaffSno" value="" />
+          <div class="form-group">
+            <label>शिक्षक का नाम व पद (उदाहरण: RAMESH JI (LEC.))</label>
+            <input type="text" class="form-control" id="staffName" placeholder="शिक्षक का नाम लिखें" />
+          </div>
+          <div class="grid-2" id="staffPeriodsInputs"></div>
+          <button class="close-btn btn-success" id="btnSaveStaff" style="width:100%; margin-top:10px;">सेव करें</button>
+          <button class="close-btn" id="btnCancelEditStaff" style="width:100%; margin-top:6px; display:none; background:#6b7280;">रद्द करें</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="close-btn btn-danger" id="btnResetStaff">डिफ़ॉल्ट 28 शिक्षक रीस्टोर करें</button>
+        <button class="close-btn" id="btnCloseStaff">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Holidays Modal -->
+  <div class="modal-backdrop" id="holidayModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>📅 शिविरा पंचांग 2026-27 अवकाश सूची</span>
+        <button class="close-btn" id="btnCloseHolidayTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body" id="holidayList"></div>
+      <div class="modal-foot">
+        <button class="close-btn" id="btnCloseHoliday">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Date+Time Modal -->
+  <div class="modal-backdrop" id="timeModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>टेस्टिंग के लिए तारीख व समय बदलें</span>
+        <button class="close-btn" id="btnCloseTimeTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>तारीख (Date)</label>
+          <input type="date" class="form-control" id="customDateInput" />
+        </div>
+        <div class="form-group">
+          <label>समय (Time)</label>
+          <input type="time" class="form-control" id="customTimeInput" value="10:30" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="close-btn btn-danger" id="btnApplyTime">लागू करें</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Season Modal -->
+  <div class="modal-backdrop" id="seasonModal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>समय-सारणी मौसम चुनें (Season)</span>
+        <button class="close-btn" id="btnCloseSeasonTop" style="padding:4px 10px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:#4b5563; margin-bottom:12px;">डिफ़ॉल्ट रूप से तारीख के अनुसार अपने आप बदलता है (1 अप्रैल – 15 अक्टूबर: ग्रीष्मकालीन, 16 अक्टूबर – 31 मार्च: शीतकालीन)।</p>
+        <button class="season-opt" data-season="auto">🔄 Auto (तारीख के अनुसार)</button>
+        <button class="season-opt" data-season="summer">☀️ ग्रीष्मकालीन (07:25 AM – 01:00 PM)</button>
+        <button class="season-opt" data-season="winter">❄️ शीतकालीन (09:55 AM – 04:00 PM)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const API_URL = 'https://script.google.com/macros/s/AKfycbyNm0wrx4Y81TNYCdFaAdWfdg79dmoEYq8WubOudEoJ4C48JgAcF1V8NCvLWbYzkwmZ/exec';
+
+  const KEY_TEACHERS = 'balahedi_teachers_v1';
+  const KEY_LEAVES   = 'balahedi_leaves_v1';
+  const KEY_ARRS     = 'balahedi_arrangements_v2';
+
+  const DEFAULT_TEACHERS = [
+    { sno: 1,  name: 'BRIJ LAL JI (PRI)',      periods: ['', '', '', '', '11 D AG.CH.', '', '', ''] },
+    { sno: 2,  name: 'HARKESH JI (V.P)',       periods: ['ENG. 12 A', 'ENG. 10 A', '', '2/2/2 9 B', 'ENG. (5-6) 9 A', 'SUPW/H.E. (4-6) 10A', 'SST. 6th', 'ENG. 12 C'] },
+    { sno: 3,  name: 'CHHUTTAN LAL JI (V.P)',  periods: ['', '', '', '', '', '', '', '11 B HISTORY'] },
+    { sno: 4,  name: 'MAHESH KUMAR (LEC.)',    periods: ['SST. 10A', 'EXAM WORK', 'HIST. 12 A', '', 'HIST. 12 A', 'SST 9 A', 'HIST. 11 B', ''] },
+    { sno: 5,  name: 'YADRAM JI (LEC.)',       periods: ['ANI. HIN. 12(C+D)', 'ANI.HIN. 11(C+D)', '', 'EXAM WORK', 'HIN.SA 11 A', 'HIN. 10 B', '11A(1-5) HI.SA. / SUPW-6', 'HIN.SA. (4-6) 12 A'] },
+    { sno: 6,  name: 'DHARASINGH JI (LEC.)',   periods: ['ENG. 11 (C+D)', 'LIB.', 'ENG. 10 B', 'ENG. 12 D', 'ENG. 7th', '', 'ENG. 9 A', 'ENG.R. (4-6) 8th'] },
+    { sno: 7,  name: 'SAMAY SINGH (LEC.)',     periods: ['', 'MATH 9 A', 'PHY. 11 C', '11 C(1-4)PHY. (5-6) JK', 'PHY. 12 C', '12C (1-5) PHY.(6) SUPW', '', 'MATH (1-3) 9 A'] },
+    { sno: 8,  name: 'RAVINDRA JI',            periods: ['ENG. 9 B', 'MATH 12 C', 'MATH 9 B', 'ENG. 11 A', 'MATH 11 C', '11 C (1-4)MATH (5-6) JK', '12C.(1-5)MATH (6) SUPW', '9 B (1-3) math'] },
+    { sno: 9,  name: 'KHUSBU MEENA (LEC.)',    periods: ['', '', 'ENG. 12 B', '', '10A (1-2) GRAMR', 'ENG. 11 B', 'ENG 8TH', ''] },
+    { sno: 10, name: 'MAHENDRA JI (LEC.)',     periods: ['GEO. 11 B', '', 'EXAM WORK', '11B (1-4)GEO /5-6 JK', 'SST. 9 B', 'SST. 8th', '', '12 B GEO. (1-5) SUPW (6)'] },
+    { sno: 11, name: 'HARISH JI (V.P.)',       periods: ['HISTORY. 12 B', '', 'HIST. 11A', 'SST. 10 B', 'SST.10 A(3-4)', 'HIS. (1-5) SUPW (6) 12 B', 'SST. (1-2)10B', 'HIS. 11A (1-4)'] },
+    { sno: 12, name: 'RAMAKANT JI (LEC.)',     periods: ['GEO. 11 A', 'AG.CHE. 12 D', 'CHE. 12 C', '12C.CH (1-5) SUPW (6)', '', 'AG.CHE 12D(1-5)/SUPW (6)', 'CHE. 11 C', '11 C (1-4) CHE.'] },
+    { sno: 13, name: 'REKHA JI (LEC.)',        periods: ['', 'GEO. 12 A', '', 'GEO. 12 B', '', 'GEO.(1-4) JK(5-6) 11A', 'GEO. 12A (1-5)/ SUPW (6)', '10B (4-6)SST'] },
+    { sno: 14, name: 'SEEMA JI (LEC.)',        periods: ['', 'HIN. ANI (11 A+B)', 'SAN. 11 B', 'HIN. SA. 12 A', 'ANI.HI. 12 B', 'ANI. HI. 12 A', 'HIND. 10 A', 'HIN.SA. (1-3) 12 A'] },
+    { sno: 15, name: 'ARCHNA JI (LEC.)',       periods: ['', 'SAN.SAH. 12 B', '', 'SANS. 9 A', 'SAN.SA(1-4) JK(5-6) 11 B', '', 'SAN.SA. (1-5)/ SUPW(6) 12 B', '9A(4-6) SAN. VYAKARN'] },
+    { sno: 16, name: 'RAMAVTAR JI (SR. T.)',   periods: ['MATH. 10 B', '', 'MATH 10 A', 'MATH 8th', 'MATH. (5-6) 10A / (1-4)9A', 'MATH, 7th', 'MATH. (3-6)10 B', '9B (4-6) MATH'] },
+    { sno: 17, name: 'AJEET JI (SR. T.)',      periods: ['SCIENCE 9 A', 'SCIENCE 10 B', '', 'SCIEN. 10 A', 'SCIEN. 8th', 'SCI. (1-3)10A', 'SCIENC. 9 B', 'SCI. (1-3)10 B'] },
+    { sno: 18, name: 'HARI RAM JI (SR. T.)',   periods: ['SANSKRIT. 8th', 'SANS. 9 B', 'SANS. 7th', '', '10B SAN.', 'SANSK. 6TH', '', 'SANS. 10 A'] },
+    { sno: 19, name: 'KUSUM JI (TEA.)',        periods: ['HINDI 6th', 'HINDI 8th', 'HINDI. 9 A', '', '9A (5-6) VYAKARAN', 'HIND. 9 B', 'HIN. 7th', 'HIN.R (1-3)8th'] },
+    { sno: 20, name: 'TARACHAND JI (PTI)',     periods: ['SCIENCE 7th', 'SST. 7th', '8th 2/2/2', '', '', '', '', '2/2/2 (6+7)th'] },
+    { sno: 21, name: 'NITESH JI (LAB.AST.)',   periods: ['', '', 'AG. SCI. 12 D', 'AG.CH. 11 D', '', '', 'AG.SCI 12 D', 'PRAC.CHE. (5-6) 11C'] },
+    { sno: 22, name: 'AKSHYA JI (BCI)',        periods: ['', '', 'MATH 6 A', '', '', '', 'AG.SCI 11D', 'AG. BIO 12 D'] },
+    { sno: 23, name: 'DURGA PRASAD JI (V.S)',  periods: ['3rd+4th ENG.', 'ENG. 6th', '1st+2nd ENG.', '3rd+4th ENG.', '5TH ENG.', '1st+2nd A.E/H.E./SUPW', '3rd+4th ENVIRMT.', '5th ENVIRMT.'] },
+    { sno: 24, name: 'JALSINGH JI (TEA.)',     periods: ['5th MATH.', '1st+2nd MATH.', '3rd+4th MATH', '5th MATH', '1st+2ND MATH', '3rd+4th MATH', '5th ENVIRMT', '1ST+2ND HE/AE/SUPW'] },
+    { sno: 25, name: 'SHEELA MEENA (V.S.)',    periods: ['1st+2nd HINDI', '3rd+4th HINDI', '5th HINDI', '1st+2ND HINDI', '3rd+4th HINDI', '5th HINDI', '1st+2nd HE/AE/SUPW', '3rd+4th AE/HE/SUPW'] },
+    { sno: 26, name: 'BALRAM MEENA (PRI.)',    periods: ['', '', 'AG. SCI. 11 D', 'HIN. R(6+7)', 'AG.BIO 12 D', 'AG. BIO 11 D', '', '11A. (5-6)SUP.'] },
+    { sno: 27, name: 'LOKESH KUMAR (V.T.)',    periods: ['', '', '', '', '', '', '', 'AG. BIO 11 D'] },
+    { sno: 28, name: 'ARJUN JARWAL',           periods: ['', '', '', '', 'SCIENCE 6th', '', '', ''] }
+  ];
+
+  // 1 April - 15 October (Summer) | 16 October - 31 March (Winter)
+  const SUMMER_SLOTS = [
+    { id: 'bell_in',  label: 'सूचना घंटी (07:25 AM)',        start: 445, end: 450, periodIndex: -1, type: 'info' },
+    { id: 'prayer',   label: 'प्रार्थना सभा (07:30 - 07:55)', start: 450, end: 475, periodIndex: -1, type: 'info' },
+    { id: 'p1',       label: 'Period I (07:55 - 08:30)',     start: 475, end: 510, periodIndex: 0,  type: 'period' },
+    { id: 'p2',       label: 'Period II (08:30 - 09:05)',    start: 510, end: 545, periodIndex: 1,  type: 'period' },
+    { id: 'p3',       label: 'Period III (09:05 - 09:40)',   start: 545, end: 580, periodIndex: 2,  type: 'period' },
+    { id: 'p4',       label: 'Period IV (09:40 - 10:15)',    start: 580, end: 615, periodIndex: 3,  type: 'period' },
+    { id: 'recess',   label: 'मध्यावकाश (10:15 - 10:40)',    start: 615, end: 640, periodIndex: -1, type: 'info' },
+    { id: 'p5',       label: 'Period V (10:40 - 11:15)',     start: 640, end: 675, periodIndex: 4,  type: 'period' },
+    { id: 'p6',       label: 'Period VI (11:15 - 11:50)',    start: 675, end: 710, periodIndex: 5,  type: 'period' },
+    { id: 'p7',       label: 'Period VII (11:50 - 12:25)',   start: 710, end: 745, periodIndex: 6,  type: 'period' },
+    { id: 'p8',       label: 'Period VIII (12:25 - 01:00)',  start: 745, end: 780, periodIndex: 7,  type: 'period' },
+    { id: 'bell_out', label: 'छुट्टी की घंटी (01:00 PM)',     start: 780, end: 785, periodIndex: -1, type: 'info' }
+  ];
+
+  const WINTER_SLOTS = [
+    { id: 'bell_in',  label: 'सूचना घंटी (09:55 AM)',        start: 595, end: 600, periodIndex: -1, type: 'info' },
+    { id: 'prayer',   label: 'प्रार्थना सभा (10:00 - 10:25)', start: 600, end: 625, periodIndex: -1, type: 'info' },
+    { id: 'p1',       label: 'Period I (10:25 - 11:05)',     start: 625, end: 665, periodIndex: 0,  type: 'period' },
+    { id: 'p2',       label: 'Period II (11:05 - 11:45)',    start: 665, end: 705, periodIndex: 1,  type: 'period' },
+    { id: 'p3',       label: 'Period III (11:45 - 12:25)',   start: 705, end: 745, periodIndex: 2,  type: 'period' },
+    { id: 'p4',       label: 'Period IV (12:25 - 01:05)',    start: 745, end: 785, periodIndex: 3,  type: 'period' },
+    { id: 'recess',   label: 'मध्यांतर (01:05 - 01:30)',      start: 785, end: 810, periodIndex: -1, type: 'info' },
+    { id: 'p5',       label: 'Period V (01:30 - 02:10)',     start: 810, end: 850, periodIndex: 4,  type: 'period' },
+    { id: 'p6',       label: 'Period VI (02:10 - 02:50)',    start: 850, end: 890, periodIndex: 5,  type: 'period' },
+    { id: 'p7',       label: 'Period VII (02:50 - 03:25)',   start: 890, end: 925, periodIndex: 6,  type: 'period' },
+    { id: 'p8',       label: 'Period VIII (03:25 - 04:00)',  start: 925, end: 960, periodIndex: 7,  type: 'period' },
+    { id: 'bell_out', label: 'छुट्टी की घंटी (04:00 PM)',     start: 960, end: 965, periodIndex: -1, type: 'info' }
+  ];
+
+  // Shivira Panchang 2026-27 Holidays
+  const HOLIDAY_RANGES = [
+    { from: '2026-05-17', to: '2026-06-20', name: 'ग्रीष्मावकाश (Summer Vacation)' },
+    { from: '2026-11-04', to: '2026-11-15', name: 'मध्यावधि अवकाश / दीपावली (Mid-Term Vacation)' },
+    { from: '2026-12-31', to: '2027-01-10', name: 'शीतकालीन अवकाश (Winter Vacation)' }
+  ];
+
+  const SINGLE_HOLIDAYS = {
+    '2026-04-03': 'गुड फ्राइडे',
+    '2026-04-11': 'महात्मा ज्योतिबा फुले जयन्ती',
+    '2026-04-14': 'डॉ. भीमराव अम्बेडकर जयन्ती',
+    '2026-04-19': 'श्री परशुराम जन्मोत्सव',
+    '2026-05-28': 'वीर सावरकर जयन्ती / ईद-उल-जुहा',
+    '2026-06-17': 'महाराणा प्रताप जयन्ती',
+    '2026-06-26': 'मोहर्रम',
+    '2026-08-09': 'विश्व आदिवासी दिवस',
+    '2026-08-15': 'स्वतंत्रता दिवस (अवकाश - उत्सव अनिवार्य)',
+    '2026-08-26': 'बाराबफात',
+    '2026-08-28': 'रक्षा बंधन',
+    '2026-09-04': 'श्री कृष्ण जन्माष्टमी',
+    '2026-09-21': 'श्री रामदेव जयन्ती / तेजा दशमी / खेजड़ली शहीद दिवस',
+    '2026-10-02': 'महात्मा गांधी जयन्ती (अवकाश - उत्सव अनिवार्य)',
+    '2026-10-11': 'नवरात्रा स्थापना एवं अग्रसेन जयन्ती',
+    '2026-10-19': 'दुर्गाष्टमी',
+    '2026-10-20': 'विजयदशमी',
+    '2026-11-08': 'दीपावली',
+    '2026-11-09': 'गोवर्धन पूजा',
+    '2026-11-11': 'भाई दूज',
+    '2026-11-24': 'गुरुनानक जयन्ती',
+    '2026-12-25': 'क्रिसमस डे',
+    '2027-01-15': 'गुरु गोविन्द सिंह जयन्ती',
+    '2027-01-26': 'गणतंत्र दिवस (अवकाश - उत्सव अनिवार्य)',
+    '2027-02-13': 'देवनारायण जयन्ती',
+    '2027-03-06': 'महाशिवरात्रि',
+    '2027-03-10': 'ईद-उल-फितर',
+    '2027-03-21': 'होलिका दहन',
+    '2027-03-22': 'धुलंडी',
+    '2027-03-26': 'गुड फ्राइडे'
+  };
+
+  const DAYS_HI = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+  const P_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
+  function safeGet(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function safeSet(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+
+  let TEACHERS = [];
+  let leaves = new Set();
+  let arrangements = [];
+  let activeAdminPin = ''; // Empty = View-Only Staff Mode
+  let customDateStr = null;
+  let customMinutes = null;
+  let selectedMode = 'auto';
+  let seasonOverride = 'auto';
+  let currentView = 'live';
+  let currentFilter = 'all';
+  let lastRenderedSeason = null;
+
+  function setSyncText(msg) {
+    const el = document.getElementById('syncStatus');
+    if (el) el.textContent = msg;
+  }
+
+  function updateAdminUI() {
+    const isAdmin = !!activeAdminPin;
+    document.body.classList.toggle('is-admin', isAdmin);
+    const btn = document.getElementById('btnAdminAuth');
+    const rolePill = document.getElementById('rolePill');
+    if (isAdmin) {
+      btn.textContent = '🔓 Admin Logout';
+      btn.classList.add('unlocked');
+      rolePill.textContent = '👑 Admin Mode (Edit चालू)';
+    } else {
+      btn.textContent = '🔒 Admin Login';
+      btn.classList.remove('unlocked');
+      rolePill.textContent = '👁️ View-Only (Staff Mode)';
+    }
+  }
+
+  function loadLocalData() {
+    const savedT = safeGet(KEY_TEACHERS, null);
+    TEACHERS = (Array.isArray(savedT) && savedT.length > 0) ? savedT : JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+    leaves = new Set(safeGet(KEY_LEAVES, []));
+    const savedA = safeGet(KEY_ARRS, []);
+    arrangements = Array.isArray(savedA) ? savedA : [];
+  }
+
+  async function pullOnlineData(showMsg) {
+    setSyncText('☁️ ऑनलाइन सिंक हो रहा है...');
+    try {
+      const res = await fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      const json = await res.json();
+      if (json && json.ok && json.data) {
+        if (Array.isArray(json.data.teachers) && json.data.teachers.length > 0) {
+          TEACHERS = json.data.teachers;
+          safeSet(KEY_TEACHERS, TEACHERS);
+        }
+        if (Array.isArray(json.data.leaves)) {
+          leaves = new Set(json.data.leaves);
+          safeSet(KEY_LEAVES, json.data.leaves);
+        }
+        if (Array.isArray(json.data.arrangements)) {
+          arrangements = json.data.arrangements;
+          safeSet(KEY_ARRS, arrangements);
+        }
+        const nowStr = new Date().toLocaleTimeString('en-IN', { hour12: true });
+        setSyncText(`☁️ Live Synced: ${nowStr}`);
+        render();
+        if (showMsg) showToast('ऑनलाइन डेटा अपडेट हो गया ✓');
+        return true;
+      }
+      setSyncText('⚠️ सिंक त्रुटि (लोकल डेटा चालू)');
+    } catch (e) {
+      setSyncText('⚠️ ऑफ़लाइन (लोकल डेटा चालू)');
+    }
+    return false;
+  }
+
+  async function pushOnlineData(key, value) {
+    if (!activeAdminPin) {
+      showToast('पहले Admin Login करें!');
+      return false;
+    }
+    setSyncText('☁️ Google Sheet में सेव हो रहा है...');
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ pin: activeAdminPin, key, value })
+      });
+      const json = await res.json();
+      if (json && json.ok) {
+        const nowStr = new Date().toLocaleTimeString('en-IN', { hour12: true });
+        setSyncText(`☁️ Saved Online: ${nowStr}`);
+        return true;
+      } else {
+        const err = (json && json.error) ? json.error : 'PIN गलत है या सिंक फेल हुआ';
+        showToast('❌ ' + err);
+        setSyncText('❌ ' + err);
+        if (err.toLowerCase().includes('pin')) {
+          activeAdminPin = '';
+          updateAdminUI();
+          render();
+        }
+        return false;
+      }
+    } catch (e) {
+      showToast('⚠️ इंटरनेट समस्या — केवल लोकल सेव हुआ');
+      setSyncText('⚠️ ऑफ़लाइन सेव');
+      return false;
+    }
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  function toISODate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getActiveDateObj() {
+    if (customDateStr) {
+      const [y, m, d] = customDateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    return new Date();
+  }
+
+  function getActiveDateStr() { return toISODate(getActiveDateObj()); }
+
+  function getActiveMinutes() {
+    if (customMinutes !== null) return customMinutes;
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  }
+
+  function getAutoSeason() {
+    const d = getActiveDateObj();
+    const md = (d.getMonth() + 1) * 100 + d.getDate();
+    return (md >= 401 && md <= 1015) ? 'summer' : 'winter';
+  }
+
+  function getActiveSeason() { return seasonOverride === 'auto' ? getAutoSeason() : seasonOverride; }
+  function getActiveSlots() { return getActiveSeason() === 'summer' ? SUMMER_SLOTS : WINTER_SLOTS; }
+
+  function getHolidayInfo(dateObj) {
+    const ds = toISODate(dateObj);
+    if (dateObj.getDay() === 0) return 'रविवार (साप्ताहिक अवकाश)';
+    for (const r of HOLIDAY_RANGES) {
+      if (ds >= r.from && ds <= r.to) return r.name;
+    }
+    if (SINGLE_HOLIDAYS[ds]) return SINGLE_HOLIDAYS[ds];
+    return null;
+  }
+
+  function daysBetween(fromStr, toStr) {
+    if (!fromStr || !toStr) return 0;
+    const [y1, m1, d1] = fromStr.split('-').map(Number);
+    const [y2, m2, d2] = toStr.split('-').map(Number);
+    const diff = Math.round((new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1)) / 86400000) + 1;
+    return diff > 0 ? diff : 0;
+  }
+
+  function fmtDateShort(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y.slice(2)}`;
+  }
+
+  function getActiveArrsForDate(dateStr) {
+    return arrangements.filter(a => dateStr >= a.fromDate && dateStr <= a.toDate);
+  }
+
+  function populatePeriodDropdown() {
+    const sel = document.getElementById('periodSelect');
+    const prev = sel.value || 'auto';
+    const slots = getActiveSlots();
+    sel.innerHTML = `<option value="auto">Auto Live (Real Time)</option>` +
+      slots.map(s => `<option value="${s.id}">${s.label}</option>`).join('');
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    else { sel.value = 'auto'; selectedMode = 'auto'; }
+  }
+
+  function getCurrentSlot() {
+    const slots = getActiveSlots();
+    if (selectedMode !== 'auto') return slots.find(s => s.id === selectedMode) || null;
+    const mins = getActiveMinutes();
+    return slots.find(s => mins >= s.start && mins < s.end) || null;
+  }
+
+  function updateClock() {
+    const activeD = getActiveDateObj();
+    const d = String(activeD.getDate()).padStart(2, '0');
+    const m = String(activeD.getMonth() + 1).padStart(2, '0');
+    const y = activeD.getFullYear();
+    document.getElementById('clockDate').textContent = `${DAYS_HI[activeD.getDay()]}, ${d}/${m}/${y}`;
+
+    if (customMinutes !== null) {
+      const h24 = Math.floor(customMinutes / 60);
+      const min = customMinutes % 60;
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 || 12;
+      document.getElementById('clockTime').textContent = `${String(h12).padStart(2,'0')}:${String(min).padStart(2,'0')} ${ampm} (टेस्ट)`;
+    } else {
+      document.getElementById('clockTime').textContent = new Date().toLocaleTimeString('en-IN', { hour12: true });
+    }
+  }
+
+  function render() {
+    const activeSeason = getActiveSeason();
+    if (activeSeason !== lastRenderedSeason) {
+      lastRenderedSeason = activeSeason;
+      populatePeriodDropdown();
+    }
+
+    const isSummer = activeSeason === 'summer';
+    document.getElementById('seasonSubtitle').textContent =
+      `ब्लॉक महवा (दौसा) राज. • ${isSummer ? 'ग्रीष्मकालीन समय (1 अप्रैल – 15 अक्टूबर)' : 'शीतकालीन समय (16 अक्टूबर – 31 मार्च)'}`;
+    const seasonTag = document.getElementById('seasonTag');
+    seasonTag.textContent = isSummer ? '☀️ ग्रीष्मकालीन' : '❄️ शीतकालीन';
+    seasonTag.classList.toggle('summer', isSummer);
+    document.getElementById('timeRangeText').textContent = isSummer ? '07:25 AM - 01:00 PM' : '09:55 AM - 04:00 PM';
+    document.getElementById('btnSeasonMode').textContent =
+      seasonOverride === 'auto' ? '🔄 Auto Season' : (isSummer ? '☀️ Summer' : '❄️ Winter');
+
+    updateClock();
+
+    const activeD = getActiveDateObj();
+    const activeDS = toISODate(activeD);
+    const holiday = getHolidayInfo(activeD);
+    const hBanner = document.getElementById('holidayBanner');
+    if (holiday) {
+      hBanner.textContent = `🎉 आज अवकाश है: ${holiday} (शिविरा पंचांग 2026-27)`;
+      hBanner.classList.add('show');
+    } else {
+      hBanner.classList.remove('show');
+    }
+
+    const slot = getCurrentSlot();
+    const pIdx = slot ? slot.periodIndex : -1;
+    const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+    const liveIcon = document.getElementById('liveIcon');
+    const modeTag = document.getElementById('modeTag');
+    const statusTitle = document.getElementById('statusTitle');
+    const liveHeading = document.getElementById('liveSectionHeading');
+
+    modeTag.textContent = selectedMode === 'auto' ? ((customMinutes !== null || customDateStr) ? 'TEST MODE' : 'AUTO LIVE') : 'MANUAL';
+    if (slot) {
+      modeTag.classList.add('live');
+      liveIcon.classList.toggle('active', slot.type === 'period' && !holiday);
+      liveIcon.textContent = slot.type === 'period' ? '🔴' : '🔔';
+      statusTitle.textContent = slot.label;
+      liveHeading.textContent = slot.type === 'period' ? `${slot.label} — लाइव स्थिति` : slot.label;
+    } else {
+      modeTag.classList.remove('live');
+      liveIcon.classList.remove('active');
+      liveIcon.textContent = holiday ? '🎉' : '📡';
+      statusTitle.textContent = holiday ? `अवकाश: ${holiday}` : 'विद्यालय समय समाप्त (छुट्टी हो चुकी है)';
+      liveHeading.textContent = 'अभी कोई पीरियड चालू नहीं (ऊपर ड्रॉपडाउन से Period I–VIII चुनें)';
+    }
+
+    const todayArrs = getActiveArrsForDate(activeDS);
+    const periodArrs = pIdx >= 0 ? todayArrs.filter(a => a.periodIdx === pIdx) : [];
+
+    let busyCount = 0, freeCount = 0, leaveCount = 0, arrCount = periodArrs.length;
+
+    const items = TEACHERS.map(t => {
+      const isLeave = leaves.has(t.sno);
+      const subj = pIdx >= 0 ? ((t.periods && t.periods[pIdx]) || '').trim() : '';
+      const arrAsSub = periodArrs.find(a => a.subSno === t.sno);
+      const arrAsAbsent = periodArrs.find(a => a.absentSno === t.sno);
+
+      let state = 'free';
+      if (isLeave) { state = 'leave'; leaveCount++; }
+      else if (arrAsSub) { state = 'arr'; busyCount++; }
+      else if (subj) { state = 'busy'; busyCount++; }
+      else { state = 'free'; freeCount++; }
+      return { ...t, subj, state, arrAsSub, arrAsAbsent };
+    });
+
+    document.getElementById('busyCount').textContent = busyCount;
+    document.getElementById('freeCount').textContent = freeCount;
+    document.getElementById('leaveCount').textContent = leaveCount;
+    document.getElementById('leaveBadgeCount').textContent = leaveCount;
+    document.getElementById('arrCount').textContent = arrCount;
+    document.getElementById('arrBadgeCount').textContent = todayArrs.length;
+    document.getElementById('pillAll').textContent = `सभी (${TEACHERS.length})`;
+
+    const filtered = items.filter(it => {
+      if (currentFilter === 'arr' && !it.arrAsSub && !it.arrAsAbsent) return false;
+      else if (currentFilter !== 'all' && currentFilter !== 'arr' && it.state !== currentFilter) return false;
+      if (!query) return true;
+      const allText = `${it.name} ${it.subj} ${(it.periods || []).join(' ')}`.toLowerCase();
+      return allText.includes(query);
+    });
+
+    document.getElementById('resultCount').textContent = filtered.length;
+
+    const cardsContainer = document.getElementById('cardsContainer');
+    if (filtered.length === 0) {
+      cardsContainer.innerHTML = `<div class="empty-box"><h3>कोई रिकॉर्ड नहीं मिला</h3><p>कृपया दूसरा फ़िल्टर या ऊपर ड्रॉपडाउन से Period I–VIII चुनें।</p></div>`;
+    } else {
+      cardsContainer.innerHTML = `<div class="cards-grid">` + filtered.map(it => {
+        const badgeLabel = it.state === 'leave' ? 'छुट्टी पर'
+          : (it.state === 'arr' ? '🔁 समायोजित'
+          : (it.state === 'busy' ? '🔴 क्लास में' : 'खाली'));
+        let desc = '';
+        let extra = '';
+        if (it.state === 'leave') {
+          desc = it.subj ? `अवकाश पर (मूल क्लास: ${it.subj})` : 'आज अवकाश (Leave) पर';
+          if (it.arrAsAbsent) {
+            const subT = TEACHERS.find(x => x.sno === it.arrAsAbsent.subSno);
+            const days = daysBetween(it.arrAsAbsent.fromDate, it.arrAsAbsent.toDate);
+            extra = `<div class="t-note">🔁 समायोजित: <b>${subT ? subT.name : 'अज्ञात'}</b> (${fmtDateShort(it.arrAsAbsent.fromDate)}–${fmtDateShort(it.arrAsAbsent.toDate)}, ${days} दिन)</div>`;
+          } else if (pIdx >= 0 && it.subj) {
+            extra = `<button class="quick-btn admin-only" data-quickarr="${it.sno}" data-period="${pIdx}">🔁 समायोजन लगाएं</button>`;
+          }
+        } else if (it.state === 'arr') {
+          const absT = TEACHERS.find(x => x.sno === it.arrAsSub.absentSno);
+          const absSubj = absT && absT.periods ? absT.periods[pIdx] : '';
+          const days = daysBetween(it.arrAsSub.fromDate, it.arrAsSub.toDate);
+          desc = absSubj ? `समायोजन क्लास: ${absSubj}` : 'समायोजित पीरियड';
+          extra = `<div class="t-note"><b>${absT ? absT.name : ''}</b> की जगह (${fmtDateShort(it.arrAsSub.fromDate)}–${fmtDateShort(it.arrAsSub.toDate)}, ${days} दिन)</div>`;
+        } else if (it.state === 'busy') {
+          desc = it.subj;
+        } else {
+          desc = pIdx >= 0 ? 'इस पीरियड में खाली (Free)' : 'अभी कोई सक्रिय कालांश नहीं';
+        }
+        return `
+          <div class="t-card ${it.state}">
+            <div class="t-top">
+              <div>
+                <div class="t-name">${it.name}</div>
+                <div class="t-sno">क्र. सं. ${it.sno}</div>
+              </div>
+              <span class="t-badge ${it.state}">${badgeLabel}</span>
+            </div>
+            <div class="t-subject">${desc}</div>
+            ${extra}
+          </div>
+        `;
+      }).join('') + `</div>`;
+
+      document.querySelectorAll('[data-quickarr]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!activeAdminPin) return;
+          openArrModal(Number(btn.dataset.period), Number(btn.dataset.quickarr));
+        });
+      });
+    }
+
+    // Full Table
+    const table = document.getElementById('fullTable');
+    let thead = `<thead><tr><th style="left:0;z-index:2;">क्र.</th><th style="left:0;z-index:2;">शिक्षक का नाम</th>`;
+    P_ROMAN.forEach((h, i) => {
+      thead += `<th class="${i === pIdx ? 'active-col' : ''}">Period ${h}</th>`;
+    });
+    thead += `</tr></thead>`;
+
+    let tbody = `<tbody>`;
+    TEACHERS.forEach(t => {
+      if (query) {
+        const allText = `${t.name} ${(t.periods || []).join(' ')}`.toLowerCase();
+        if (!allText.includes(query)) return;
+      }
+      const isLeave = leaves.has(t.sno);
+      tbody += `<tr class="${isLeave ? 'leave-row' : ''}"><td>${t.sno}</td><td class="t-col">${t.name}${isLeave ? ' <span style="color:#d97706;">(Leave)</span>' : ''}</td>`;
+      for (let i = 0; i < 8; i++) {
+        const p = (t.periods && t.periods[i]) || '';
+        const aObj = todayArrs.find(a => a.periodIdx === i && a.absentSno === t.sno);
+        let cellHtml = p || '-';
+        if (aObj) {
+          const subT = TEACHERS.find(x => x.sno === aObj.subSno);
+          cellHtml += `<span class="cell-sub">🔁 ${subT ? subT.name.split(' ')[0] : ''}</span>`;
+        }
+        tbody += `<td class="${i === pIdx ? 'active-col' : ''}">${cellHtml}</td>`;
+      }
+      tbody += `</tr>`;
+    });
+    tbody += `</tbody>`;
+    table.innerHTML = thead + tbody;
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  // Leave Modal
+  function renderLeaveList() {
+    document.getElementById('leaveList').innerHTML = TEACHERS.map(t => `
+      <label class="leave-item">
+        <span>${t.sno}. ${t.name}</span>
+        <input type="checkbox" data-sno="${t.sno}" ${leaves.has(t.sno) ? 'checked' : ''} />
+      </label>
+    `).join('');
+    document.querySelectorAll('#leaveList input').forEach(cb => {
+      cb.addEventListener('change', async () => {
+        const sno = Number(cb.dataset.sno);
+        if (cb.checked) leaves.add(sno); else leaves.delete(sno);
+        const arr = [...leaves];
+        safeSet(KEY_LEAVES, arr);
+        render();
+        await pushOnlineData('leaves', arr);
+      });
+    });
+  }
+
+  // Arrangement Modal
+  function updateArrDaysPreview() {
+    const f = document.getElementById('arrFrom').value;
+    const t = document.getElementById('arrTo').value;
+    const d = daysBetween(f, t);
+    document.getElementById('arrDaysPreview').textContent = d > 0 ? `कुल दिन: ${d} दिन` : 'सही तारीख चुनें';
+  }
+
+  function populateArrDropdowns(prePeriod, preAbsent) {
+    const pSel = document.getElementById('arrPeriod');
+    if (prePeriod !== undefined && prePeriod >= 0) pSel.value = String(prePeriod);
+    const pIdx = Number(pSel.value);
+
+    const absSel = document.getElementById('arrAbsent');
+    absSel.innerHTML = TEACHERS.map(t => `<option value="${t.sno}">${t.sno}. ${t.name}${leaves.has(t.sno) ? ' (छुट्टी पर)' : ''}</option>`).join('');
+    if (preAbsent !== undefined) absSel.value = String(preAbsent);
+
+    const fromD = document.getElementById('arrFrom').value || getActiveDateStr();
+    const toD = document.getElementById('arrTo').value || fromD;
+
+    const busyInPeriod = new Set();
+    arrangements.forEach(a => {
+      if (a.periodIdx === pIdx && !(toD < a.fromDate || fromD > a.toDate)) busyInPeriod.add(a.subSno);
+    });
+
+    const freeTeachers = TEACHERS.filter(t => {
+      if (t.sno === Number(absSel.value)) return false;
+      if (leaves.has(t.sno)) return false;
+      if (((t.periods && t.periods[pIdx]) || '').trim()) return false;
+      if (busyInPeriod.has(t.sno)) return false;
+      return true;
+    });
+
+    const subSel = document.getElementById('arrSub');
+    subSel.innerHTML = freeTeachers.length === 0
+      ? `<option value="">कोई खाली शिक्षक उपलब्ध नहीं</option>`
+      : freeTeachers.map(t => `<option value="${t.sno}">${t.sno}. ${t.name}</option>`).join('');
+  }
+
+  function renderArrLists() {
+    const todayArrs = getActiveArrsForDate(getActiveDateStr());
+    const buildList = (list, elId) => {
+      const el = document.getElementById(elId);
+      if (!list.length) {
+        el.innerHTML = `<div class="empty-box" style="padding:16px;"><p>कोई समायोजन रिकॉर्ड नहीं मिला।</p></div>`;
+        return;
+      }
+      el.innerHTML = list.map(a => {
+        const absT = TEACHERS.find(x => x.sno === a.absentSno);
+        const subT = TEACHERS.find(x => x.sno === a.subSno);
+        const days = daysBetween(a.fromDate, a.toDate);
+        return `
+          <div class="list-item">
+            <div>
+              <div><b>Period ${P_ROMAN[a.periodIdx]}</b>: ${absT ? absT.name : '?'} → <span style="color:#4338ca;font-weight:800;">${subT ? subT.name : '?'}</span></div>
+              <div style="font-size:11px;color:#6b7280;margin-top:2px;">${fmtDateShort(a.fromDate)} से ${fmtDateShort(a.toDate)} (${days} दिन)</div>
+            </div>
+            <button class="close-btn btn-danger" style="padding:4px 8px;font-size:11px;" data-delarr="${a.id}">हटाएं</button>
+          </div>
+        `;
+      }).join('');
+      el.querySelectorAll('[data-delarr]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          arrangements = arrangements.filter(x => x.id !== btn.dataset.delarr);
+          safeSet(KEY_ARRS, arrangements);
+          renderArrLists();
+          render();
+          await pushOnlineData('arrangements', arrangements);
+          showToast('समायोजन हटाया गया');
+        });
+      });
+    };
+    buildList(todayArrs, 'arrTabToday');
+    buildList(arrangements, 'arrTabAll');
+  }
+
+  function openArrModal(prePeriod, preAbsent) {
+    const activeDS = getActiveDateStr();
+    document.getElementById('arrFrom').value = activeDS;
+    document.getElementById('arrTo').value = activeDS;
+    updateArrDaysPreview();
+    populateArrDropdowns(prePeriod, preAbsent);
+    renderArrLists();
+    openModal('arrModal');
+  }
+
+  // Staff Modal
+  function buildStaffPeriodInputs() {
+    document.getElementById('staffPeriodsInputs').innerHTML = P_ROMAN.map((r, i) => `
+      <div class="form-group">
+        <label>Period ${r}</label>
+        <input type="text" class="form-control" id="sp_${i}" placeholder="उदा: MATH 10 A" />
+      </div>
+    `).join('');
+  }
+
+  function renderStaffManageList() {
+    document.getElementById('staffTabManage').innerHTML = TEACHERS.map(t => `
+      <div class="list-item">
+        <div><b>${t.sno}. ${t.name}</b></div>
+        <div style="display:flex;gap:5px;">
+          <button class="close-btn btn-primary" style="padding:4px 8px;font-size:11px;" data-editstaff="${t.sno}">बदलें</button>
+          <button class="close-btn btn-danger" style="padding:4px 8px;font-size:11px;" data-delstaff="${t.sno}">हटाएं</button>
+        </div>
+      </div>
+    `).join('');
+
+    document.querySelectorAll('[data-editstaff]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sno = Number(btn.dataset.editstaff);
+        const t = TEACHERS.find(x => x.sno === sno);
+        if (!t) return;
+        document.getElementById('editStaffSno').value = String(sno);
+        document.getElementById('staffName').value = t.name;
+        for (let i = 0; i < 8; i++) document.getElementById(`sp_${i}`).value = (t.periods && t.periods[i]) || '';
+        document.getElementById('btnCancelEditStaff').style.display = 'block';
+        switchStaffTab('add');
+      });
+    });
+
+    document.querySelectorAll('[data-delstaff]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const sno = Number(btn.dataset.delstaff);
+        const t = TEACHERS.find(x => x.sno === sno);
+        if (!t) return;
+        if (confirm(`क्या आप "${t.name}" को सूची से हटाना चाहते हैं?`)) {
+          TEACHERS = TEACHERS.filter(x => x.sno !== sno);
+          leaves.delete(sno);
+          arrangements = arrangements.filter(a => a.absentSno !== sno && a.subSno !== sno);
+          safeSet(KEY_TEACHERS, TEACHERS);
+          safeSet(KEY_LEAVES, [...leaves]);
+          safeSet(KEY_ARRS, arrangements);
+          renderStaffManageList();
+          render();
+          await pushOnlineData('teachers', TEACHERS);
+          await pushOnlineData('leaves', [...leaves]);
+          await pushOnlineData('arrangements', arrangements);
+          showToast('शिक्षक हटाया गया');
+        }
+      });
+    });
+  }
+
+  function switchStaffTab(tab) {
+    document.querySelectorAll('[data-stafftab]').forEach(b => b.classList.toggle('active', b.dataset.stafftab === tab));
+    document.getElementById('staffTabManage').style.display = tab === 'manage' ? 'block' : 'none';
+    document.getElementById('staffTabAdd').style.display = tab === 'add' ? 'block' : 'none';
+  }
+
+  function renderHolidayList() {
+    let html = `<div style="margin-bottom:10px;font-weight:800;color:#b45309;">बड़े अवकाश (Vacations):</div>`;
+    HOLIDAY_RANGES.forEach(r => {
+      html += `<div class="list-item"><div><b>${r.name}</b><div style="font-size:12px;color:#6b7280;">${fmtDateShort(r.from)} से ${fmtDateShort(r.to)}</div></div></div>`;
+    });
+    html += `<div style="margin:12px 0 8px;font-weight:800;color:#111827;">अन्य प्रमुख अवकाश (2026-27):</div>`;
+    Object.keys(SINGLE_HOLIDAYS).sort().forEach(k => {
+      html += `<div class="list-item"><span><b>${fmtDateShort(k)}</b></span><span>${SINGLE_HOLIDAYS[k]}</span></div>`;
+    });
+    document.getElementById('holidayList').innerHTML = html;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadLocalData();
+    buildStaffPeriodInputs();
+    updateAdminUI();
+    render();
+    pullOnlineData(false);
+
+    // Auto-sync every 60 seconds
+    setInterval(() => pullOnlineData(false), 60000);
+
+    // Admin Login / Logout
+    document.getElementById('btnAdminAuth').addEventListener('click', () => {
+      if (activeAdminPin) {
+        activeAdminPin = '';
+        updateAdminUI();
+        render();
+        showToast('View-Only Mode चालू');
+      } else {
+        document.getElementById('adminPinInput').value = '';
+        openModal('pinModal');
+      }
+    });
+    document.getElementById('btnClosePinTop').addEventListener('click', () => closeModal('pinModal'));
+    document.getElementById('btnSubmitPin').addEventListener('click', () => {
+      const pin = document.getElementById('adminPinInput').value.trim();
+      if (!pin) { showToast('कृपया PIN दर्ज करें'); return; }
+      activeAdminPin = pin;
+      updateAdminUI();
+      closeModal('pinModal');
+      render();
+      showToast('👑 Admin Mode चालू (सेव करते समय PIN सत्यापित होगा)');
+    });
+
+    document.getElementById('periodSelect').addEventListener('change', e => { selectedMode = e.target.value; render(); });
+    document.getElementById('searchInput').addEventListener('input', render);
+
+    document.querySelectorAll('.view-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentView = btn.dataset.view;
+        document.getElementById('liveViewSection').style.display = currentView === 'live' ? 'block' : 'none';
+        document.getElementById('tableViewSection').style.display = currentView === 'table' ? 'block' : 'none';
+      });
+    });
+
+    document.querySelectorAll('#filterPills .pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#filterPills .pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    // Refresh
+    const btnRef = document.getElementById('btnRefresh');
+    btnRef.addEventListener('click', async () => {
+      btnRef.classList.remove('spinning');
+      void btnRef.offsetWidth;
+      btnRef.classList.add('spinning');
+      await pullOnlineData(true);
+    });
+    btnRef.addEventListener('dblclick', () => location.reload());
+
+    // Leave
+    document.getElementById('btnOpenLeave').addEventListener('click', () => { if (!activeAdminPin) return; renderLeaveList(); openModal('leaveModal'); });
+    document.getElementById('btnCloseLeave').addEventListener('click', () => closeModal('leaveModal'));
+    document.getElementById('btnCloseLeaveTop').addEventListener('click', () => closeModal('leaveModal'));
+    document.getElementById('btnClearLeaves').addEventListener('click', async () => {
+      leaves.clear();
+      safeSet(KEY_LEAVES, []);
+      renderLeaveList();
+      render();
+      await pushOnlineData('leaves', []);
+      showToast('सभी छुट्टियाँ हटाई गईं');
+    });
+
+    // Arrangements
+    document.getElementById('btnOpenArr').addEventListener('click', () => { if (!activeAdminPin) return; openArrModal(); });
+    document.getElementById('btnCloseArrTop').addEventListener('click', () => closeModal('arrModal'));
+    document.querySelectorAll('[data-arrtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-arrtab]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.dataset.arrtab;
+        document.getElementById('arrTabAdd').style.display = t === 'add' ? 'block' : 'none';
+        document.getElementById('arrTabToday').style.display = t === 'today' ? 'block' : 'none';
+        document.getElementById('arrTabAll').style.display = t === 'all' ? 'block' : 'none';
+        if (t !== 'add') renderArrLists();
+      });
+    });
+    ['arrPeriod', 'arrAbsent', 'arrFrom', 'arrTo'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => { updateArrDaysPreview(); populateArrDropdowns(); });
+    });
+    document.getElementById('btnSaveArr').addEventListener('click', async () => {
+      const periodIdx = Number(document.getElementById('arrPeriod').value);
+      const absentSno = Number(document.getElementById('arrAbsent').value);
+      const subSno = Number(document.getElementById('arrSub').value);
+      const fromDate = document.getElementById('arrFrom').value;
+      const toDate = document.getElementById('arrTo').value;
+      if (!absentSno || !subSno) { showToast('कृपया दोनों शिक्षक चुनें'); return; }
+      if (!fromDate || !toDate || daysBetween(fromDate, toDate) <= 0) { showToast('सही तारीख चुनें'); return; }
+      arrangements.push({ id: 'a_' + Date.now(), periodIdx, absentSno, subSno, fromDate, toDate });
+      safeSet(KEY_ARRS, arrangements);
+      renderArrLists();
+      render();
+      closeModal('arrModal');
+      const ok = await pushOnlineData('arrangements', arrangements);
+      if (ok) showToast('समायोजन ऑनलाइन सेव हो गया ✓');
+    });
+
+    // Staff
+    document.getElementById('btnOpenStaff').addEventListener('click', () => { if (!activeAdminPin) return; renderStaffManageList(); switchStaffTab('manage'); openModal('staffModal'); });
+    document.getElementById('btnCloseStaff').addEventListener('click', () => closeModal('staffModal'));
+    document.getElementById('btnCloseStaffTop').addEventListener('click', () => closeModal('staffModal'));
+    document.querySelectorAll('[data-stafftab]').forEach(btn => btn.addEventListener('click', () => switchStaffTab(btn.dataset.stafftab)));
+    document.getElementById('btnCancelEditStaff').addEventListener('click', () => {
+      document.getElementById('editStaffSno').value = '';
+      document.getElementById('staffName').value = '';
+      for (let i = 0; i < 8; i++) document.getElementById(`sp_${i}`).value = '';
+      document.getElementById('btnCancelEditStaff').style.display = 'none';
+    });
+    document.getElementById('btnSaveStaff').addEventListener('click', async () => {
+      const name = document.getElementById('staffName').value.trim();
+      if (!name) { showToast('शिक्षक का नाम लिखें'); return; }
+      const periods = [];
+      for (let i = 0; i < 8; i++) periods.push(document.getElementById(`sp_${i}`).value.trim());
+      const editSno = document.getElementById('editStaffSno').value;
+      if (editSno) {
+        const t = TEACHERS.find(x => x.sno === Number(editSno));
+        if (t) { t.name = name; t.periods = periods; }
+      } else {
+        const nextSno = TEACHERS.length ? Math.max(...TEACHERS.map(x => x.sno)) + 1 : 1;
+        TEACHERS.push({ sno: nextSno, name, periods });
+      }
+      safeSet(KEY_TEACHERS, TEACHERS);
+      document.getElementById('btnCancelEditStaff').click();
+      renderStaffManageList();
+      switchStaffTab('manage');
+      render();
+      const ok = await pushOnlineData('teachers', TEACHERS);
+      if (ok) showToast('स्टाफ डेटा ऑनलाइन सेव हो गया ✓');
+    });
+    document.getElementById('btnResetStaff').addEventListener('click', async () => {
+      if (confirm('क्या आप मूल 28 शिक्षकों का डेटा वापस लाना चाहते हैं?')) {
+        TEACHERS = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+        safeSet(KEY_TEACHERS, TEACHERS);
+        renderStaffManageList();
+        render();
+        const ok = await pushOnlineData('teachers', TEACHERS);
+        if (ok) showToast('मूल 28 शिक्षक रीस्टोर हो गए');
+      }
+    });
+
+    // Holidays
+    document.getElementById('btnOpenHolidays').addEventListener('click', () => { renderHolidayList(); openModal('holidayModal'); });
+    document.getElementById('btnCloseHoliday').addEventListener('click', () => closeModal('holidayModal'));
+    document.getElementById('btnCloseHolidayTop').addEventListener('click', () => closeModal('holidayModal'));
+
+    // Date+Time Test
+    document.getElementById('btnCustomTime').addEventListener('click', () => {
+      document.getElementById('customDateInput').value = customDateStr || toISODate(new Date());
+      openModal('timeModal');
+    });
+    document.getElementById('btnCloseTimeTop').addEventListener('click', () => closeModal('timeModal'));
+    document.getElementById('btnApplyTime').addEventListener('click', () => {
+      const dVal = document.getElementById('customDateInput').value;
+      const tVal = document.getElementById('customTimeInput').value;
+      if (dVal) customDateStr = dVal;
+      if (tVal) {
+        const [h, m] = tVal.split(':').map(Number);
+        customMinutes = h * 60 + m;
+      }
+      selectedMode = 'auto';
+      document.getElementById('periodSelect').value = 'auto';
+      document.getElementById('btnResetTime').style.display = 'inline-flex';
+      closeModal('timeModal');
+      render();
+    });
+    document.getElementById('btnResetTime').addEventListener('click', () => {
+      customDateStr = null;
+      customMinutes = null;
+      document.getElementById('btnResetTime').style.display = 'none';
+      render();
+    });
+
+    // Season
+    document.getElementById('btnSeasonMode').addEventListener('click', () => {
+      document.querySelectorAll('.season-opt').forEach(b => b.classList.toggle('selected', b.dataset.season === seasonOverride));
+      openModal('seasonModal');
+    });
+    document.getElementById('btnCloseSeasonTop').addEventListener('click', () => closeModal('seasonModal'));
+    document.querySelectorAll('.season-opt').forEach(b => {
+      b.addEventListener('click', () => {
+        seasonOverride = b.dataset.season;
+        closeModal('seasonModal');
+        render();
+      });
+    });
+
+    setInterval(() => {
+      if (customMinutes === null) render();
+    }, 1000);
+  });
+})();
+</script>
+</body>
+</html>
